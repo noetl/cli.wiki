@@ -2,7 +2,7 @@
 
 A **context** is a named bundle of settings the CLI uses to reach a
 NoETL deployment. Contexts live in
-`~/.noetl/config.toml`; one of them is the *current* context, and
+`~/.noetl/config.yaml`; one of them is the *current* context, and
 every command that talks to a server reads its endpoint and auth
 settings from the current context unless the global
 [`--context <name>`](global-context-flag) flag overrides it.
@@ -67,7 +67,7 @@ must exist; the command errors out otherwise. Full reference:
 ## Storage location
 
 ```
-~/.noetl/config.toml             # all contexts
+~/.noetl/config.yaml             # all contexts
 ~/.noetl/port-forwards/*.pid     # PID files for managed port-forwards
 ```
 

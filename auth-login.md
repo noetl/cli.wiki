@@ -189,7 +189,7 @@ hint.
 ### State after a login
 
 ```
-~/.noetl/config.toml
+~/.noetl/config.yaml
 └── contexts.<name>
     ├── server_url             = https://gateway.acme.com
     ├── auth0_*                (set by context add / context init)

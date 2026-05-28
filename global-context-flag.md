@@ -84,7 +84,7 @@ noetl --context gke-prod --session-token=$NEW_TOKEN catalog list Playbook
 
 ## What is **not** changed
 
-- The current context (`~/.noetl/config.toml` is read but not
+- The current context (`~/.noetl/config.yaml` is read but not
   written).
 - The cached session token on the override context — `--context`
   does not write to the file.

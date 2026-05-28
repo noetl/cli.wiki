@@ -41,7 +41,7 @@ Pick the page that matches your situation:
 
 The CLI stores its server endpoints, Auth0 application metadata,
 runtime preference, and optional kube fields under named **contexts**
-in `~/.noetl/config.toml`. One context is current; `noetl --context
+in `~/.noetl/config.yaml`. One context is current; `noetl --context
 <name> …` overrides it for a single command without changing the
 current one.
 

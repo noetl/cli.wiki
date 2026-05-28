@@ -53,7 +53,7 @@ No current context set.
 ## `noetl context use <name>`
 
 Switch the current context. Persists across shell sessions
-(it updates `~/.noetl/config.toml`).
+(it updates `~/.noetl/config.yaml`).
 
 ```bash
 noetl context use gke-prod
