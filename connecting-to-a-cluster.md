@@ -55,6 +55,17 @@ noetl catalog list Playbook
 noetl exec catalog://itinerary-planner@latest --runtime distributed
 ```
 
+### After login — no need to export the token
+
+A successful `auth login` caches the session token onto the context
+file. Subsequent CLI calls read it from there automatically.
+
+The `export NOETL_SESSION_TOKEN=…` hint the CLI prints after login
+is for **other tools** (curl, scripts) that read the env var — not
+for the CLI itself. See
+[`auth login` → After a successful login](auth-login#after-a-successful-login--do-i-need-to-export-the-token)
+for the full explanation.
+
 ### When the session expires
 
 A 401 from the gateway causes the CLI to exit with code **77** and a

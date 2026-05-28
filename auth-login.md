@@ -136,6 +136,72 @@ This is most useful when you have multiple gateway contexts and want
 to refresh tokens for the right one without first running
 `noetl context use`.
 
+## After a successful login — do I need to export the token?
+
+**No.** A successful `noetl auth login` writes the gateway session
+token directly onto the context file, and every subsequent CLI call
+against that context reads it from there. The "Use this session for
+CLI calls: `export NOETL_SESSION_TOKEN=…`" hint printed after login
+is for **other tools** that read the env var (e.g. `curl` against
+the gateway, ad-hoc scripts), not for the CLI itself.
+
+After a login like this:
+
+```
+Gateway login successful.
+  Gateway: https://gateway.acme.com
+  User:    you@example.com
+  Token:   69dd6f...2bc6
+  Saved:   context 'gke-prod'
+
+Use this session for CLI calls:
+  export NOETL_SESSION_TOKEN='69dd6f8a7621ca3cd1e8924460842bc6'
+```
+
+…you're done. Verify with a one-shot command:
+
+```bash
+noetl --context gke-prod catalog list Playbook
+```
+
+A list of playbooks means you're authenticated end-to-end. To make
+the override persistent for the shell session, switch the current
+context:
+
+```bash
+noetl context use gke-prod
+noetl catalog list Playbook
+```
+
+### When to actually `export NOETL_SESSION_TOKEN`
+
+Use the env-var path only when:
+
+- You're calling the gateway from a tool that reads
+  `NOETL_SESSION_TOKEN` (curl, custom scripts).
+- You want a one-off command to use a token *without* writing it to
+  the context file (e.g. testing an admin token nobody should
+  persist).
+
+For everyday CLI usage against the named context, ignore the export
+hint.
+
+### State after a login
+
+```
+~/.noetl/config.toml
+└── contexts.<name>
+    ├── server_url             = https://gateway.acme.com
+    ├── auth0_*                (set by context add / context init)
+    └── gateway_session_token  = 69dd6f...2bc6   ← just cached
+```
+
+The token stays cached until either:
+
+- The next `noetl auth login --context <name>` overwrites it.
+- The gateway rejects it (session expired) — the CLI exits **77** at
+  that point. See below.
+
 ## Exit code 77 — gateway session expired
 
 Available since `noetl` v2.15.0 (PR
