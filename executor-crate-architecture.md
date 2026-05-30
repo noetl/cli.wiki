@@ -127,4 +127,30 @@ Each tool replacement that crosses a behaviour line documents the deltas in the 
 - Workspace-wide tests: 174 passing (80 noetl-executor unit + 12 noetl-executor integration + 41 noetl + 41 ntl)
 - Tool kinds wired through the registry: 4 (Rhai, Shell, Http, DuckDb query)
 - Tool kinds staying inline per § H.10 with helpers extracted: 3 (Playbook, Auth, Sink)
+
+## R-1.2 — publishing + worker adoption
+
+After R-1.1 wrapped, the crate was published to crates.io and `noetl-worker` began adopting it.  The cli's release pipeline had broken silently during R-1.1 (the bin's path-only dep on the unpublished `noetl-executor` failed `cargo publish` validation); R-1.2 PR-1 fixed that as the opening move.
+
+### Sub-PR landing history (noetl/cli)
+
+| Sub-PR | Scope | crates.io | PR |
+| :---- | :---- | :---- | :---- |
+| R-1.2 PR-1 | `noetl-executor` published with `publish = true` + crates.io metadata; bin's dep becomes `{ path = "executor", version = "0.1" }`; release workflow publishes `noetl-executor` before the bin.  Unblocks the noetl release pipeline that had been failing for 3 consecutive runs (bin was stuck at 2.17.1 while local Cargo.toml was at 2.24.0). | `noetl-executor 0.1.0` (2026-05-30T06:04Z); `noetl 2.24.0` (2026-05-30T06:14Z, first publish since 2.17.1) | [#32](https://github.com/noetl/cli/pull/32) |
+| R-1.2 PR-2a | Align all `execution_id` representations to `i64` across `events::ExecutorEvent`, `events::EventEmitter`, `runtime::ExecutionId` (was `pub struct ExecutionId(pub String)` → now `pub type ExecutionId = i64`), and `worker::source::Command`.  Required because the worker's `CommandNotification.execution_id` + `WorkerEvent.execution_id` + Python's `noetl.event.execution_id` / `noetl.command.execution_id` bigint columns all use `i64` — the executor's String shapes were 0.1.x placeholders that became load-bearing once the worker started adopting.  Breaking change → minor bump 0.1.0 → **0.2.0**.  Semantic-release picked up the "Breaking change" language and bumped the bin to `noetl 3.0.0`. | `noetl-executor 0.2.0` (2026-05-30T06:34Z); `noetl 3.0.0` (2026-05-30T06:37Z) | [#33](https://github.com/noetl/cli/pull/33) |
+| R-1.2 PR-2b | Add structured `Condition` + 12-variant `Operator` (`Eq` / `Ne` / `Gt` / `Lt` / `Gte` / `Lte` / `Contains` / `Matches` (regex) / `Truthy` / `Falsy` / `In` / `NotIn`) + `evaluate_structured_condition(cond, ctx, result)` to `executor::condition` alongside the existing template-style helpers.  The worker (R-1.2 PR-2c) carries structured `case` / `when` blocks on its NATS command envelopes; this PR moves the operator semantics into the shared crate so the CLI's tree walker and the worker's pull loop agree.  Adds public types → minor bump 0.2.0 → **0.2.1**.  Bin auto-bumped to `noetl 3.1.0`. | `noetl-executor 0.2.1` (2026-05-30T06:56Z); `noetl 3.1.0` (2026-05-30T06:58Z) | [#34](https://github.com/noetl/cli/pull/34) |
+
+### Worker adoption history (noetl/worker)
+
+The worker is now a consumer of `noetl-executor` as a crates.io dep.  Each adoption PR slims the worker by reusing the shared implementation.
+
+| Sub-PR | Scope | noetl-worker version | PR |
+| :---- | :---- | :---- | :---- |
+| R-1.2 PR-2c | First worker PR depending on `noetl-executor`.  Adds `noetl-executor = "0.2"` dep; replaces inline `Operator` + `Condition` + the per-condition resolution helpers (`resolve_value`, `resolve_json_value`, `json_path`, `compare_numeric`, `is_truthy`, `value_to_f64`) with re-exports of `noetl_executor::condition::{Operator, Condition}` and delegation to `evaluate_structured_condition` from `CaseEvaluator::evaluate_conditions`.  Keeps `Case`, `CaseAction`, `CaseResult`, `CaseEvaluator` (pull-loop control flow specific to the worker per § H.10).  `case_evaluator.rs` 437 → 344 LoC (-93 net); 3 new tests lock in worker contract (`first_match_wins`, `no_match_returns_none`, `and_semantics`). Auto-bumped to `noetl-worker 1.1.0`. | `noetl-worker 1.1.0` — tag pushed; crates.io publish pending (worker repo's `semantic-release.yml` is missing the follow-up `gh workflow run release.yml` step that the cli has, so `release-worker` did NOT auto-trigger on the tag push) | [noetl/worker#2](https://github.com/noetl/worker/pull/2) |
+
+### Deferred work surfaced during R-1.2
+
+- **Event envelope reconciliation** — `WorkerEvent { event_type: String, execution_id: i64, payload }` (worker today) ↔ `EventEmitRequest { execution_id: str, event_type: EventType enum, … }` (Python server today) ↔ `ExecutorEvent { execution_id: i64, event_type, step, status, created_at, context }` (noetl-executor 0.2.x).  All three diverge; today's worker→server flow likely works via pydantic lenient JSON coercion, but adopting `ExecutorEvent` requires a coordinated cross-repo PR.  Tracked separately on noetl/ai-meta.
+- **GCS sink → `object_store`** — deferred from R-1.1 PR-2c-8; R-3 scope (data plane).
+- **`noetl-worker` release pipeline gap** — worker's `semantic-release.yml` doesn't trigger `release-worker` on tag creation (same bug noetl/cli had pre-R-1.2 PR-1).  Manual workflow_dispatch unblocks each release until fixed.
 - Tool kinds bailing as unsupported: 1 (Unsupported)
