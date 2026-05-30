@@ -91,8 +91,9 @@ Mid-implementation discovery, documented in [§ H.10 of the global hybrid cloud 
 | R-1.1 PR-2c-4 | `Tool::Shell` arm wired through `noetl-tools::ShellTool`; per-command dispatch loop preserves CLI's "fresh bash invocation per command" semantics; new `shell_command_config(&str)` helper; CLI's inline `execute_shell_command` deleted (~79 LoC) | [#26](https://github.com/noetl/cli/pull/26) |
 | R-1.1 PR-2c-5 | `Tool::Http` arm wired through `noetl-tools::HttpTool`; new `resolve_auth_to_bearer` helper (CLI `AuthConfig` → Bearer token via `noetl-tools::auth::GcpAuth`); new `http_tool_config` helper that injects the Bearer header into request headers; new `reshape_http_result` helper that maps noetl-tools' `{status_code, headers, body}` envelope back to the CLI's pre-existing `{status, body}` shape so playbook steps keep branching on `<step>.body.status`. `Tool::Auth` arm also routes through `resolve_auth_to_bearer` so both paths share the GCP ADC code path. CLI's inline `execute_http_request` + `get_auth_token` deleted (~148 LoC) | [#27](https://github.com/noetl/cli/pull/27) |
 | R-1.1 PR-2c-6 | `Tool::DuckDb` arm wired through `noetl-tools::DuckdbTool`; new `duckdb_tool_config` helper (translates CLI's `Vec<String>` params to noetl-tools' `Vec<serde_json::Value>` and maps `db` → `db_path`); new `reshape_duckdb_result` helper unwraps noetl-tools' `{columns, rows, row_count}` envelope back to the CLI's pre-existing rows-array shape (and `{affected_rows}` back to `{"status": "ok"}` for non-SELECT). Empty / whitespace-only query short-circuits to an empty outcome, mirroring the CLI's existing guard. Path resolution + `mkdir -p` stay at the CLI call site since the bridge has no knowledge of the playbook directory. CLI's inline `execute_duckdb_query` deleted (~55 LoC). **Feature gain**: params that were silently ignored (`_params: &[String]`) are now bound at `?` placeholders | [#28](https://github.com/noetl/cli/pull/28) |
+| R-1.1 PR-2c-7 | Codifies the § H.10 finding for `Tool::Playbook` — sub-playbook execution stays in the CLI's tree walker (`PlaybookRunner::new(path).run()` is the recursion case; the bridge cannot replace it without re-opening § H.10). Replaces the silent `BridgeOutcome::empty()` stub with `anyhow::bail!` naming § H.10 so accidental misuse is loud rather than silent. Variable preparation (parent merge + DSL v2 `input:` / DSL v1 `args:` rendering + `workload.` prefix) DID move into a new `noetl_executor::tools_bridge::prepare_sub_playbook_vars` helper — pure, reusable, testable. CLI's call site uses the helper but keeps its `PlaybookRunner` recursion inline. No semantic divergences (no execution path changed) | [#29](https://github.com/noetl/cli/pull/29) |
 
-After PR-2c-6, the next ~2 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
+After PR-2c-7, the final substantive sub-PR (PR-2c-8) tackles `Tool::Auth` + `Tool::Sink`.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
 
 ### Documented semantic divergences (per-PR cross-reference)
 
@@ -117,7 +118,7 @@ Each tool replacement that crosses a behaviour line documents the deltas in the 
 
 ## Stats since the workspace landed
 
-- `playbook_runner.rs`: 2,688 → 1,638 lines (-1,050 net across PR-2a + PR-2b + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6)
-- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~2,800 LoC
-- `noetl-executor` unit tests: 0 → 57 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6
-- Workspace-wide tests: 139 passing (57 noetl-executor + 41 noetl + 41 ntl)
+- `playbook_runner.rs`: 2,688 → 1,636 lines (-1,052 net across PR-2a + PR-2b + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6 + PR-2c-7)
+- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~3,050 LoC
+- `noetl-executor` unit tests: 0 → 65 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6 + PR-2c-7
+- Workspace-wide tests: 147 passing (65 noetl-executor + 41 noetl + 41 ntl)
