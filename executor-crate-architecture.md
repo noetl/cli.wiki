@@ -89,8 +89,9 @@ Mid-implementation discovery, documented in [§ H.10 of the global hybrid cloud 
 | R-1.1 PR-2c-2 | `tools_bridge` adapters: `BridgeContext`, `to_tools_context`, `to_tools_config` (all 8 Tool variants), `from_tools_result`; `dispatch_via_registry` becomes async with per-tool-kind match arms | [#24](https://github.com/noetl/cli/pull/24) |
 | R-1.1 PR-2c-3 | `Tool::Rhai` arm wired through `noetl-tools::RhaiTool`; new `to_tools_context_for_rhai` helper groups CLI flat variables into nested Maps for Rhai field access; CLI's inline `execute_rhai_script` + `rhai_http_request` deleted (~220 LoC) | [#25](https://github.com/noetl/cli/pull/25) |
 | R-1.1 PR-2c-4 | `Tool::Shell` arm wired through `noetl-tools::ShellTool`; per-command dispatch loop preserves CLI's "fresh bash invocation per command" semantics; new `shell_command_config(&str)` helper; CLI's inline `execute_shell_command` deleted (~79 LoC) | [#26](https://github.com/noetl/cli/pull/26) |
+| R-1.1 PR-2c-5 | `Tool::Http` arm wired through `noetl-tools::HttpTool`; new `resolve_auth_to_bearer` helper (CLI `AuthConfig` → Bearer token via `noetl-tools::auth::GcpAuth`); new `http_tool_config` helper that injects the Bearer header into request headers; new `reshape_http_result` helper that maps noetl-tools' `{status_code, headers, body}` envelope back to the CLI's pre-existing `{status, body}` shape so playbook steps keep branching on `<step>.body.status`. `Tool::Auth` arm also routes through `resolve_auth_to_bearer` so both paths share the GCP ADC code path. CLI's inline `execute_http_request` + `get_auth_token` deleted (~148 LoC) | [#27](https://github.com/noetl/cli/pull/27) |
 
-After PR-2c-4, the next ~4 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
+After PR-2c-5, the next ~3 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
 
 ### Documented semantic divergences (per-PR cross-reference)
 
@@ -103,10 +104,15 @@ Each tool replacement that crosses a behaviour line documents the deltas in the 
 | [#25](https://github.com/noetl/cli/pull/25) | rhai `get_gcp_token` | `gcloud auth print-access-token` shellout | `gcp_auth` crate (workload-identity aware) | Better on GKE pods; equivalent on hosts with `gcloud` configured |
 | [#26](https://github.com/noetl/cli/pull/26) | shell stdout streaming | Line-by-line to terminal as command runs | Collected; returned at end | **Breaks** real-time output UX for long-running shell steps — users see nothing until command completes |
 | [#26](https://github.com/noetl/cli/pull/26) | shell result envelope | Captured stdout string | `data: {exit_code, stdout, stderr}` JSON | Transparent — bridge unwraps `data["stdout"]` and trims trailing `\n` |
+| [#27](https://github.com/noetl/cli/pull/27) | http transport | `curl` subprocess | `reqwest` direct | Same envelope on success; different error shape on transport failure (anyhow message vs curl exit code) |
+| [#27](https://github.com/noetl/cli/pull/27) | http auth (GCP ADC) | `gcloud auth print-access-token` shellout | `gcp_auth` crate | Better on GKE pods (workload-identity aware); equivalent on hosts with `gcloud` configured |
+| [#27](https://github.com/noetl/cli/pull/27) | http JSON body | Sent verbatim via `curl -d`; caller had to set Content-Type | Auto-detected as JSON; reqwest sets Content-Type | Most callers were already sending JSON with `Content-Type: application/json`; transparent |
+| [#27](https://github.com/noetl/cli/pull/27) | http result envelope | `{"status": int, "body": <json-or-string>}` | `data: {"status_code": int, "headers": {...}, "body": <json>}` | Transparent — bridge's `reshape_http_result` maps back to the CLI's `{status, body}` shape so 4xx/5xx come back inside the envelope (not as anyhow errors) |
+| [#27](https://github.com/noetl/cli/pull/27) | Tool::Auth GCP token | `gcloud auth print-access-token` shellout (separate code path from rhai `get_gcp_token`) | `gcp_auth` crate via shared `resolve_auth_to_bearer` helper | Both Tool::Http and Tool::Auth now share the GCP ADC code path — eliminates the divergence between the two |
 
 ## Stats since the workspace landed
 
-- `playbook_runner.rs`: 2,688 → 1,656 lines (-1,032 net across PR-2a + PR-2b + PR-2c-3 + PR-2c-4)
-- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~2,250 LoC
-- `noetl-executor` unit tests: 0 → 39 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3 + PR-2c-4
-- Workspace-wide tests: 80 passing (39 noetl-executor + 41 noetl bin counted across the noetl + ntl binaries)
+- `playbook_runner.rs`: 2,688 → 1,641 lines (-1,047 net across PR-2a + PR-2b + PR-2c-3 + PR-2c-4 + PR-2c-5)
+- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~2,550 LoC
+- `noetl-executor` unit tests: 0 → 48 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3 + PR-2c-4 + PR-2c-5
+- Workspace-wide tests: 130 passing (48 noetl-executor + 41 noetl + 41 ntl)
