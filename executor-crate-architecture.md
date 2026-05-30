@@ -87,12 +87,23 @@ Mid-implementation discovery, documented in [§ H.10 of the global hybrid cloud 
 | R-1.1 PR-2b | Utilities (template + condition + capabilities); § H.10 restructure (placeholder LocalPlaybookSource removed; CommandSource → `worker::source`) | [#22](https://github.com/noetl/cli/pull/22) |
 | R-1.1 PR-2c-1 | `noetl-tools = "2.8.7"` dep + `tools_bridge` scaffold | [#23](https://github.com/noetl/cli/pull/23) |
 | R-1.1 PR-2c-2 | `tools_bridge` adapters: `BridgeContext`, `to_tools_context`, `to_tools_config` (all 8 Tool variants), `from_tools_result`; `dispatch_via_registry` becomes async with per-tool-kind match arms | [#24](https://github.com/noetl/cli/pull/24) |
+| R-1.1 PR-2c-3 | `Tool::Rhai` arm wired through `noetl-tools::RhaiTool`; new `to_tools_context_for_rhai` helper groups CLI flat variables into nested Maps for Rhai field access; CLI's inline `execute_rhai_script` + `rhai_http_request` deleted (~220 LoC) | [#25](https://github.com/noetl/cli/pull/25) |
 
-After PR-2c-2, the next ~6 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
+After PR-2c-3, the next ~5 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
+
+### Documented semantic divergences (per-PR cross-reference)
+
+Each tool replacement that crosses a behaviour line documents the deltas in the PR body and here.
+
+| PR | Surface | CLI behaviour (pre-replacement) | `noetl-tools` behaviour | User-visible impact |
+|---|---|---|---|---|
+| [#25](https://github.com/noetl/cli/pull/25) | rhai `timestamp()` | `chrono::Local::now().format("%H:%M:%S")` → `"14:23:45"` | `chrono::Utc::now().timestamp().to_string()` → `"1716847425"` | Scripts that displayed `timestamp()` for human reading need updating |
+| [#25](https://github.com/noetl/cli/pull/25) | rhai HTTP helpers (`http_get`, `http_post`, `http_delete`, `*_auth`) | `curl` subprocess | Direct `reqwest` calls | Same surface; different error shape on network failures |
+| [#25](https://github.com/noetl/cli/pull/25) | rhai `get_gcp_token` | `gcloud auth print-access-token` shellout | `gcp_auth` crate (workload-identity aware) | Better on GKE pods; equivalent on hosts with `gcloud` configured |
 
 ## Stats since the workspace landed
 
-- `playbook_runner.rs`: 2,688 → 1,964 lines (-724 net across PR-2a + PR-2b)
-- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~1,850 LoC
-- `noetl-executor` unit tests: 0 → 29 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2
-- Workspace-wide tests: 41 passing (29 noetl-executor + 12 noetl bin)
+- `playbook_runner.rs`: 2,688 → 1,727 lines (-961 net across PR-2a + PR-2b + PR-2c-3)
+- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~2,100 LoC
+- `noetl-executor` unit tests: 0 → 34 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3
+- Workspace-wide tests: 75 passing (34 noetl-executor + 41 noetl bin counted across the noetl + ntl binaries)
