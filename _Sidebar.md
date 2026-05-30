@@ -18,6 +18,10 @@
 
 - [`auth login`](auth-login)
 
+**Architecture**
+
+- [`noetl-executor` workspace crate](executor-crate-architecture)
+
 **Cross-wiki**
 
 - [noetl runtime](https://github.com/noetl/noetl/wiki)
