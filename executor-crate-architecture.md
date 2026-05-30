@@ -86,11 +86,13 @@ Mid-implementation discovery, documented in [§ H.10 of the global hybrid cloud 
 | R-1.1 PR-2a | YAML types → `noetl-executor::playbook` | [#21](https://github.com/noetl/cli/pull/21) |
 | R-1.1 PR-2b | Utilities (template + condition + capabilities); § H.10 restructure (placeholder LocalPlaybookSource removed; CommandSource → `worker::source`) | [#22](https://github.com/noetl/cli/pull/22) |
 | R-1.1 PR-2c-1 | `noetl-tools = "2.8.7"` dep + `tools_bridge` scaffold | [#23](https://github.com/noetl/cli/pull/23) |
+| R-1.1 PR-2c-2 | `tools_bridge` adapters: `BridgeContext`, `to_tools_context`, `to_tools_config` (all 8 Tool variants), `from_tools_result`; `dispatch_via_registry` becomes async with per-tool-kind match arms | [#24](https://github.com/noetl/cli/pull/24) |
 
-After PR-2c-1, the next ~7 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
+After PR-2c-2, the next ~6 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
 
 ## Stats since the workspace landed
 
 - `playbook_runner.rs`: 2,688 → 1,964 lines (-724 net across PR-2a + PR-2b)
-- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~1,400 LoC
-- `noetl-executor` unit tests: 0 → 17 across PR-1 + PR-2a + PR-2b + PR-2c-1
+- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~1,850 LoC
+- `noetl-executor` unit tests: 0 → 29 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2
+- Workspace-wide tests: 41 passing (29 noetl-executor + 12 noetl bin)
