@@ -90,8 +90,9 @@ Mid-implementation discovery, documented in [§ H.10 of the global hybrid cloud 
 | R-1.1 PR-2c-3 | `Tool::Rhai` arm wired through `noetl-tools::RhaiTool`; new `to_tools_context_for_rhai` helper groups CLI flat variables into nested Maps for Rhai field access; CLI's inline `execute_rhai_script` + `rhai_http_request` deleted (~220 LoC) | [#25](https://github.com/noetl/cli/pull/25) |
 | R-1.1 PR-2c-4 | `Tool::Shell` arm wired through `noetl-tools::ShellTool`; per-command dispatch loop preserves CLI's "fresh bash invocation per command" semantics; new `shell_command_config(&str)` helper; CLI's inline `execute_shell_command` deleted (~79 LoC) | [#26](https://github.com/noetl/cli/pull/26) |
 | R-1.1 PR-2c-5 | `Tool::Http` arm wired through `noetl-tools::HttpTool`; new `resolve_auth_to_bearer` helper (CLI `AuthConfig` → Bearer token via `noetl-tools::auth::GcpAuth`); new `http_tool_config` helper that injects the Bearer header into request headers; new `reshape_http_result` helper that maps noetl-tools' `{status_code, headers, body}` envelope back to the CLI's pre-existing `{status, body}` shape so playbook steps keep branching on `<step>.body.status`. `Tool::Auth` arm also routes through `resolve_auth_to_bearer` so both paths share the GCP ADC code path. CLI's inline `execute_http_request` + `get_auth_token` deleted (~148 LoC) | [#27](https://github.com/noetl/cli/pull/27) |
+| R-1.1 PR-2c-6 | `Tool::DuckDb` arm wired through `noetl-tools::DuckdbTool`; new `duckdb_tool_config` helper (translates CLI's `Vec<String>` params to noetl-tools' `Vec<serde_json::Value>` and maps `db` → `db_path`); new `reshape_duckdb_result` helper unwraps noetl-tools' `{columns, rows, row_count}` envelope back to the CLI's pre-existing rows-array shape (and `{affected_rows}` back to `{"status": "ok"}` for non-SELECT). Empty / whitespace-only query short-circuits to an empty outcome, mirroring the CLI's existing guard. Path resolution + `mkdir -p` stay at the CLI call site since the bridge has no knowledge of the playbook directory. CLI's inline `execute_duckdb_query` deleted (~55 LoC). **Feature gain**: params that were silently ignored (`_params: &[String]`) are now bound at `?` placeholders | [#28](https://github.com/noetl/cli/pull/28) |
 
-After PR-2c-5, the next ~3 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
+After PR-2c-6, the next ~2 sub-PRs replace one inline tool implementation at a time so semantic differences surface incrementally.  PR-2d closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) with documentation + integration-test pass.
 
 ### Documented semantic divergences (per-PR cross-reference)
 
@@ -109,10 +110,14 @@ Each tool replacement that crosses a behaviour line documents the deltas in the 
 | [#27](https://github.com/noetl/cli/pull/27) | http JSON body | Sent verbatim via `curl -d`; caller had to set Content-Type | Auto-detected as JSON; reqwest sets Content-Type | Most callers were already sending JSON with `Content-Type: application/json`; transparent |
 | [#27](https://github.com/noetl/cli/pull/27) | http result envelope | `{"status": int, "body": <json-or-string>}` | `data: {"status_code": int, "headers": {...}, "body": <json>}` | Transparent — bridge's `reshape_http_result` maps back to the CLI's `{status, body}` shape so 4xx/5xx come back inside the envelope (not as anyhow errors) |
 | [#27](https://github.com/noetl/cli/pull/27) | Tool::Auth GCP token | `gcloud auth print-access-token` shellout (separate code path from rhai `get_gcp_token`) | `gcp_auth` crate via shared `resolve_auth_to_bearer` helper | Both Tool::Http and Tool::Auth now share the GCP ADC code path — eliminates the divergence between the two |
+| [#28](https://github.com/noetl/cli/pull/28) | duckdb SELECT result envelope | JSON array of row objects (pretty-printed) | `data: {"columns": [...], "rows": [...], "row_count": N}` | Transparent — bridge's `reshape_duckdb_result` maps back to the CLI's rows-array shape |
+| [#28](https://github.com/noetl/cli/pull/28) | duckdb non-SELECT result envelope | Literal string `{"status": "ok"}` | `data: {"affected_rows": N}` | Transparent — bridge maps back; `affected_rows` dropped (CLI never exposed it) |
+| [#28](https://github.com/noetl/cli/pull/28) | duckdb params binding | `_params: &[String]` accepted but silently ignored | Bound as JSON values at `?` placeholders | **Feature gain** — playbooks that intended their `params:` field would now see them applied (no breakage for playbooks with stale params + no `?` placeholders since DuckDB ignores extra params) |
+| [#28](https://github.com/noetl/cli/pull/28) | duckdb path resolution + mkdir | `resolve_duckdb_path` + `fs::create_dir_all(parent)` in `execute_duckdb_query` | Open as-given, no mkdir | CLI keeps owning these at the call site before dispatch; bridge has no knowledge of the playbook directory |
 
 ## Stats since the workspace landed
 
-- `playbook_runner.rs`: 2,688 → 1,641 lines (-1,047 net across PR-2a + PR-2b + PR-2c-3 + PR-2c-4 + PR-2c-5)
-- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~2,550 LoC
-- `noetl-executor` unit tests: 0 → 48 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3 + PR-2c-4 + PR-2c-5
-- Workspace-wide tests: 130 passing (48 noetl-executor + 41 noetl + 41 ntl)
+- `playbook_runner.rs`: 2,688 → 1,638 lines (-1,050 net across PR-2a + PR-2b + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6)
+- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~2,800 LoC
+- `noetl-executor` unit tests: 0 → 57 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6
+- Workspace-wide tests: 139 passing (57 noetl-executor + 41 noetl + 41 ntl)
