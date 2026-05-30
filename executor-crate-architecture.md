@@ -93,8 +93,9 @@ Mid-implementation discovery, documented in [§ H.10 of the global hybrid cloud 
 | R-1.1 PR-2c-6 | `Tool::DuckDb` arm wired through `noetl-tools::DuckdbTool`; new `duckdb_tool_config` helper (translates CLI's `Vec<String>` params to noetl-tools' `Vec<serde_json::Value>` and maps `db` → `db_path`); new `reshape_duckdb_result` helper unwraps noetl-tools' `{columns, rows, row_count}` envelope back to the CLI's pre-existing rows-array shape (and `{affected_rows}` back to `{"status": "ok"}` for non-SELECT). Empty / whitespace-only query short-circuits to an empty outcome, mirroring the CLI's existing guard. Path resolution + `mkdir -p` stay at the CLI call site since the bridge has no knowledge of the playbook directory. CLI's inline `execute_duckdb_query` deleted (~55 LoC). **Feature gain**: params that were silently ignored (`_params: &[String]`) are now bound at `?` placeholders | [#28](https://github.com/noetl/cli/pull/28) |
 | R-1.1 PR-2c-7 | Codifies the § H.10 finding for `Tool::Playbook` — sub-playbook execution stays in the CLI's tree walker (`PlaybookRunner::new(path).run()` is the recursion case; the bridge cannot replace it without re-opening § H.10). Replaces the silent `BridgeOutcome::empty()` stub with `anyhow::bail!` naming § H.10 so accidental misuse is loud rather than silent. Variable preparation (parent merge + DSL v2 `input:` / DSL v1 `args:` rendering + `workload.` prefix) DID move into a new `noetl_executor::tools_bridge::prepare_sub_playbook_vars` helper — pure, reusable, testable. CLI's call site uses the helper but keeps its `PlaybookRunner` recursion inline. No semantic divergences (no execution path changed) | [#29](https://github.com/noetl/cli/pull/29) |
 | R-1.1 PR-2c-8 | Final substantive sub-PR.  Codifies that `Tool::Auth` and `Tool::Sink` stay inline by design but extracts the shareable pure logic into bridge helpers: `auth_context_updates(provider, token, project)` (replaces inline `set_variable` calls; preserves CLI's pre-PR-2c-8 ordering), `format_sink_payload(format, raw)` (json passthrough / yaml dump / csv conversion), and `json_to_csv(json_str)` (lifted verbatim from CLI). Dispatch arms for both kinds bail loudly with helper-pointing messages. CLI's inline `json_to_csv` deleted (~42 LoC). Removes the `dispatch_via_registry_returns_empty_for_unwired_kind` test — every Tool variant now either dispatches through the registry, bails with a § H.10 finding, or bails as unsupported. **GCS → `object_store` migration** tracked as a separate follow-up (R-2.x scope, not R-1.x). No semantic divergences | [#30](https://github.com/noetl/cli/pull/30) |
+| R-1.1 PR-2d | Wrap-up PR.  Adds `executor/tests/dispatch.rs` with 12 end-to-end integration tests covering `dispatch_via_registry` for Rhai / Shell / DuckDb (full registry round-trip) plus the bail-loudly paths for Playbook / Auth / Sink / Unsupported.  Adds `executor/README.md` summarising the crate's scope, module layout, and § H.10 rationale.  Updates the crate's `lib.rs` top-level docs to include `tools_bridge` in the module-layout list with its full surface (helpers + which kinds bail vs dispatch).  Closes [noetl/cli#19](https://github.com/noetl/cli/issues/19) | [#31](https://github.com/noetl/cli/pull/31) |
 
-After PR-2c-8, the remaining R-1.1 work is PR-2d: integration-test pass + final docs + closing [noetl/cli#19](https://github.com/noetl/cli/issues/19).
+**R-1.1 is complete after PR-2d ships.**  See § H of the global hybrid cloud blueprint for the wider R-1.x → R-5 roadmap.  Next phases: R-1.2 (worker NATS pull loop adopts `noetl-executor`), R-1.3 (worker depends on the crate end-to-end), R-2 (Apache Arrow data plane), R-3 (object_store integration including the GCS sink migration deferred from PR-2c-8).
 
 ### Documented semantic divergences (per-PR cross-reference)
 
@@ -117,9 +118,13 @@ Each tool replacement that crosses a behaviour line documents the deltas in the 
 | [#28](https://github.com/noetl/cli/pull/28) | duckdb params binding | `_params: &[String]` accepted but silently ignored | Bound as JSON values at `?` placeholders | **Feature gain** — playbooks that intended their `params:` field would now see them applied (no breakage for playbooks with stale params + no `?` placeholders since DuckDB ignores extra params) |
 | [#28](https://github.com/noetl/cli/pull/28) | duckdb path resolution + mkdir | `resolve_duckdb_path` + `fs::create_dir_all(parent)` in `execute_duckdb_query` | Open as-given, no mkdir | CLI keeps owning these at the call site before dispatch; bridge has no knowledge of the playbook directory |
 
-## Stats since the workspace landed
+## Stats — R-1.1 complete (after PR-2d)
 
 - `playbook_runner.rs`: 2,688 → 1,606 lines (-1,082 net across PR-2a + PR-2b + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6 + PR-2c-7 + PR-2c-8)
-- New code in `noetl-executor`: 7 modules + 1 worker submodule, ~3,400 LoC
-- `noetl-executor` unit tests: 0 → 80 across PR-1 + PR-2a + PR-2b + PR-2c-1 + PR-2c-2 + PR-2c-3 + PR-2c-4 + PR-2c-5 + PR-2c-6 + PR-2c-7 + PR-2c-8
-- Workspace-wide tests: 162 passing (80 noetl-executor + 41 noetl + 41 ntl)
+- New code in `noetl-executor`: 7 modules + 1 worker submodule + integration tests, ~3,500 LoC
+- `noetl-executor` unit tests: 0 → 80 across PR-1 + PR-2a + PR-2b + PR-2c-1 → PR-2c-8
+- `noetl-executor` integration tests: 0 → 12 (PR-2d)
+- Workspace-wide tests: 174 passing (80 noetl-executor unit + 12 noetl-executor integration + 41 noetl + 41 ntl)
+- Tool kinds wired through the registry: 4 (Rhai, Shell, Http, DuckDb query)
+- Tool kinds staying inline per § H.10 with helpers extracted: 3 (Playbook, Auth, Sink)
+- Tool kinds bailing as unsupported: 1 (Unsupported)
