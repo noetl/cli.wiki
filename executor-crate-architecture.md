@@ -1,15 +1,22 @@
-# `noetl-executor` workspace crate
+# noetl-cli workspace crates
 
 Since v2.17.1+ the CLI is a Cargo workspace.  The root crate
 (`noetl`, producing the `noetl` and `ntl` binaries) is unchanged;
-a new workspace-member crate `noetl-executor` hosts the shared
-execution **utilities and types** that both this CLI and the
-`noetl-worker` daemon (R-1.3) depend on.
+sibling crates host shared infrastructure that other repos
+(noetl-worker, noetl-server) depend on.
 
-This page documents the executor crate's module layout, what
-moved out of `playbook_runner.rs` and why, and the deliberate
-architectural decision that the CLI keeps its own control loop
-rather than sharing one with the worker.
+This page documents the workspace layout + each member crate's
+purpose + the deliberate architectural decision that the CLI
+keeps its own control loop rather than sharing one with the
+worker (§ H.10).
+
+## Workspace members
+
+| Crate | Roadmap phase | Purpose |
+| :---- | :---- | :---- |
+| `noetl` (root) | — | The CLI binary.  Produces `noetl` + `ntl`. |
+| [`noetl-executor`](#noetl-executor) | R-1.1 | Shared execution utilities — YAML playbook types, template engine, condition evaluator, CommandSource trait, EventSink trait.  Adopted by noetl-worker. |
+| [`noetl-arrow-cache`](#noetl-arrow-cache) | R-2.1 | Same-node zero-copy IPC cache.  Rust mirror of Python's `ArrowIpcSharedMemoryCache`; producers push Arrow IPC byte streams into POSIX shared memory, colocated consumers attach via JSON `IpcHint`. |
 
 ## Source layout
 
@@ -34,7 +41,83 @@ repos/cli/
       worker/
         mod.rs
         source.rs               # Command + CommandSource (worker-only)
+  arrow-cache/                  # workspace member: noetl-arrow-cache (R-2.1)
+    Cargo.toml
+    README.md
+    src/
+      lib.rs                    # ArrowIpcSharedMemoryCache + IpcHint re-exports
+      hint.rs                   # IpcHint (JSON shape matches Python 1:1)
+      cache.rs                  # POSIX shm cache; put/get/delete/sweep_expired
 ```
+
+## `noetl-arrow-cache`
+
+Same-node zero-copy IPC for the NoETL columnar data plane —
+R-2.1 of the Rust migration roadmap (Appendix H of the global
+hybrid cloud blueprint).
+
+**What it gives you**: a small in-process cache keyed by an
+`IpcHint` token.  Producers push Arrow IPC byte streams into
+shared memory; colocated consumers read them back without going
+through the durable storage path.  The hint is JSON-serialisable
+and crosses process boundaries through any transport; the bytes
+themselves stay on the same machine.
+
+**Cross-stack compatibility**: byte-for-byte mirror of Python's
+`ArrowIpcSharedMemoryCache` in `noetl/core/storage/ipc_cache.py`.
+- `IpcHint` JSON shape matches the Pydantic model 1:1 (same `kind`
+  / `shm_name` / `schema_digest` / `byte_length` / `row_count` /
+  `producer` / `node_id` / `lease_expires_at` / `media_type`
+  fields).
+- POSIX shm primitive on both sides (Python via
+  `multiprocessing.shared_memory.SharedMemory`, Rust via the
+  `shared_memory` crate — same `shm_open` + `mmap` syscalls).
+- `shm_name` format `{namespace[:12]}_{stamp:8-hex}_{digest:8-hex}`
+  matches Python exactly.
+- Namespace sanitisation mirrors Python's `[^A-Za-z0-9_]` regex.
+
+**Public surface**:
+
+| API | Purpose |
+| :---- | :---- |
+| `ArrowIpcSharedMemoryCache::new()` / `with_config(CacheConfig)` | Construct.  Defaults read `NOETL_IPC_CACHE_BUDGET_BYTES`, `NOETL_NODE_ID` / `NODE_NAME` / `K8S_NODE_NAME` / `HOSTNAME` env vars (same as Python). |
+| `put_arrow_ipc(payload, schema_digest, row_count, lease_seconds)` → `IpcHint` | Copy bytes into shm, register a lease, return the hint to give the consumer. |
+| `get(&IpcHint)` → `Vec<u8>` | Read bytes back.  Errors on expired lease + cross-node hint. |
+| `delete(name)` → `bool` | Unlink the shm region.  Idempotent. |
+| `sweep_expired(now, grace_seconds)` → `usize` | Lazy GC; piggy-backed on `put`. |
+| `used_bytes()` → `u64` | Live-byte accounting. |
+
+**Where it fits in the data plane**:
+
+- **Producer step**: an `noetl-tools` step that produces a large
+  RecordBatch (DuckDB / Postgres / HTTP CSV / etc.) calls
+  `noetl_tools::arrow_codec::encode_record_batch` to get the
+  IPC bytes, then `cache.put_arrow_ipc(...)` to publish them.
+  The returned `IpcHint` rides the event log alongside the
+  durable `result_uri`.
+- **Consumer step (colocated, same node)**: reads the hint,
+  calls `cache.get(&hint)`, decodes via
+  `noetl_tools::arrow_codec::decode_record_batches`.  No
+  network round-trip, no disk I/O.
+- **Consumer step (different node)**: sees the hint's `node_id`
+  doesn't match its own, falls back to the durable copy via
+  the normal `result_uri` path.
+
+The Arrow Flight gRPC endpoint on noetl-worker (R-2.2) is the
+follow-up that exposes the same bytes over network for
+non-colocated consumers.
+
+**What this crate is NOT**:
+
+- Not a durable store — entries evict on lease expiry + budget
+  pressure.  The durable copy is the authority; this cache is
+  acceleration for the colocated hot path.
+- Not an Arrow IPC codec — encoding lives in
+  `noetl_tools::arrow_codec`; this crate moves opaque bytes.
+- Not network-aware — `IpcHint.node_id` tells consumers to
+  fall back when the producer is on a different node.
+
+## `noetl-executor`
 
 ## What lives in `noetl-executor` and why
 
