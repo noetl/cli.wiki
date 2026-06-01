@@ -17,7 +17,7 @@ worker (§ H.10).
 | `noetl` (root) | — | The CLI binary.  Produces `noetl` + `ntl`. |
 | [`noetl-executor`](#noetl-executor) | R-1.1 | Shared execution utilities — YAML playbook types, template engine, condition evaluator, CommandSource trait, EventSink trait.  Adopted by noetl-worker. |
 | [`noetl-arrow-cache`](#noetl-arrow-cache) | R-2.1 | Same-node zero-copy IPC cache.  Rust mirror of Python's `ArrowIpcSharedMemoryCache`; producers push Arrow IPC byte streams into POSIX shared memory, colocated consumers attach via JSON `IpcHint`. |
-| [`noetl-arrow-flight-client`](#noetl-arrow-flight-client) | R-2.3 Phase B | Rust consumer for the noetl-server's Arrow Flight `do_get` endpoint.  `FlightResolver::resolve(ref_uri)` turns a `noetl://...` URI into typed `RecordBatch`es over gRPC, with zero JSON serialisation in the consumer leg.  Pairs with the Python server in [noetl/noetl#643](https://github.com/noetl/noetl/pull/643). |
+| [`noetl-arrow-flight-client`](#noetl-arrow-flight-client) | R-2.3 Phase B + C1 | Rust consumer for the noetl-server's Arrow Flight endpoint.  `FlightResolver::resolve(ref_uri)` turns a `noetl://...` URI into typed `RecordBatch`es over gRPC; `get_flight_info(ref_uri)` fetches the metadata (schema + row count + endpoints) without materialising the rows.  Crates.io: `0.1.0` (Phase B, `resolve` / `resolve_rows`), `0.2.0` (Phase C1, adds `get_flight_info`).  Pairs with the Python server in [noetl/noetl#643](https://github.com/noetl/noetl/pull/643) + [#644](https://github.com/noetl/noetl/pull/644). |
 
 ## Source layout
 
@@ -155,26 +155,43 @@ A `resolve_rows(ref_uri)` convenience flattens batches into
 `Vec<serde_json::Value>` for callers that want JSON-shaped row
 dicts; prefer `resolve` when columnar access is enough.
 
+Phase C1 (crates.io 0.2.0+) adds `get_flight_info(ref_uri)` for
+metadata-only fetches:
+
+```rust
+let info = resolver.get_flight_info(ref_uri).await?;
+info.schema           // SchemaRef (pre-decoded from IPC bytes)
+info.total_records    // i64 — row count without materialising
+info.total_bytes      // i64 — encoded payload size
+info.endpoints        // Vec<FlightEndpointSummary>; ticket bytes match the input ref URI
+```
+
+Useful for sizing buffers, picking a backend based on row count,
+or skipping the fetch entirely for non-tabular refs.
+
 **Boundary discipline**: the resolver is a thin RPC client.  All
 scrubbing + tier dispatch + auth happen server-side; the
 credential scrub the server applies (per the R-2.x scrubber)
-round-trips through this client unchanged.
+round-trips through this client unchanged.  Per
+[`agents/rules/execution-model.md`](https://github.com/noetl/ai-meta/blob/main/agents/rules/execution-model.md)
+fetch *policy* (when/whether/which backend) lives in the playbook
+layer — the [`result_fetch` tool kind](https://github.com/noetl/tools/blob/main/src/tools/result_fetch.rs)
+in `noetl-tools` consumes this crate and exposes the policy knobs
+to playbook authors.
 
 **Phase scope**:
 
 - ✅ Phase A — Python server `do_get` ([noetl/noetl#643][server-pr]).
-- ✅ Phase B — this crate (Rust client + tests, [noetl/cli#41][cli-pr]).
-- Worker call-site wiring deferred until a concrete cross-node
-  consumer surfaces (the worker currently RECEIVES inputs from
-  the broker rather than fetching them; the first real caller is
-  more likely to be the Rust noetl-server once it gains its own
-  result-store backend).
-- Phase C planned: multi-endpoint `FlightInfo` for sharded
-  result tiers, mTLS + token auth for non-cluster-internal
-  callers.
+- ✅ Phase B — this crate's initial release ([noetl/cli#41][cli-pr-b], crates.io 0.1.0).
+- ✅ Phase C1 — `get_flight_info` on both server + this crate ([noetl/noetl#644][server-pr-c1] + [noetl/cli#43][cli-pr-c1], crates.io 0.2.0).
+- ✅ Playbook surface — [`result_fetch` tool kind](https://github.com/noetl/tools/blob/main/src/tools/result_fetch.rs) in `noetl-tools` 2.11.0+.
+- Phase C2 deferred: mTLS + token auth for non-cluster-internal callers.  Fires when external-exposure deployment surfaces.
+- Multi-endpoint sharding deferred: fires when the result-store grows beyond one Python pod.
 
 [server-pr]: https://github.com/noetl/noetl/pull/643
-[cli-pr]: https://github.com/noetl/cli/pull/41
+[server-pr-c1]: https://github.com/noetl/noetl/pull/644
+[cli-pr-b]: https://github.com/noetl/cli/pull/41
+[cli-pr-c1]: https://github.com/noetl/cli/pull/43
 [wiki]: https://github.com/noetl/noetl/wiki/arrow_flight_result_fetch
 
 ## `noetl-executor`
