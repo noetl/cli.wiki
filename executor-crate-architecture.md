@@ -142,7 +142,10 @@ cross-node + same-node consumers share a single decoder.
 ```rust
 use noetl_arrow_flight_client::{FlightResolver, FlightError};
 
-let resolver = FlightResolver::connect("grpc://noetl.noetl.svc.cluster.local:8083").await?;
+// Use `http://...` (plaintext h2c) or `https://...` (TLS-fronted, Phase C2).
+// The `grpc://` scheme some Flight clients accept is NOT valid for tonic —
+// HTTP/2's `:scheme` pseudo-header must be `http` or `https`.
+let resolver = FlightResolver::connect("http://noetl.noetl.svc.cluster.local:8083").await?;
 match resolver.resolve(ref_uri).await {
     Ok(batches) => /* zero-copy Arrow RecordBatch ... */,
     Err(FlightError::NonTabular { .. }) => /* fall back to HTTP /api/result/resolve */,
