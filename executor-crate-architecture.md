@@ -17,6 +17,7 @@ worker (§ H.10).
 | `noetl` (root) | — | The CLI binary.  Produces `noetl` + `ntl`. |
 | [`noetl-executor`](#noetl-executor) | R-1.1 | Shared execution utilities — YAML playbook types, template engine, condition evaluator, CommandSource trait, EventSink trait.  Adopted by noetl-worker. |
 | [`noetl-arrow-cache`](#noetl-arrow-cache) | R-2.1 | Same-node zero-copy IPC cache.  Rust mirror of Python's `ArrowIpcSharedMemoryCache`; producers push Arrow IPC byte streams into POSIX shared memory, colocated consumers attach via JSON `IpcHint`. |
+| [`noetl-arrow-flight-client`](#noetl-arrow-flight-client) | R-2.3 Phase B | Rust consumer for the noetl-server's Arrow Flight `do_get` endpoint.  `FlightResolver::resolve(ref_uri)` turns a `noetl://...` URI into typed `RecordBatch`es over gRPC, with zero JSON serialisation in the consumer leg.  Pairs with the Python server in [noetl/noetl#643](https://github.com/noetl/noetl/pull/643). |
 
 ## Source layout
 
@@ -48,6 +49,12 @@ repos/cli/
       lib.rs                    # ArrowIpcSharedMemoryCache + IpcHint re-exports
       hint.rs                   # IpcHint (JSON shape matches Python 1:1)
       cache.rs                  # POSIX shm cache; put/get/delete/sweep_expired
+  arrow-flight-client/          # workspace member: noetl-arrow-flight-client (R-2.3 Phase B)
+    Cargo.toml
+    README.md
+    src/
+      lib.rs                    # FlightResolver + FlightError typed variants
+      tests.rs                  # in-test Rust Flight server stub for round-trip
 ```
 
 ## `noetl-arrow-cache`
@@ -116,6 +123,59 @@ non-colocated consumers.
   `noetl_tools::arrow_codec`; this crate moves opaque bytes.
 - Not network-aware — `IpcHint.node_id` tells consumers to
   fall back when the producer is on a different node.
+
+## `noetl-arrow-flight-client`
+
+Rust consumer for the noetl-server's Arrow Flight `do_get`
+endpoint — R-2.3 Phase B of the Rust migration roadmap.  Pairs
+with the Python server in [noetl/noetl#643][server-pr] (Phase A);
+the wire-format contract is documented on the noetl wiki at
+[`arrow_flight_result_fetch`][wiki].
+
+**What it gives you**: an async `FlightResolver` that turns a
+`noetl://execution/<eid>/result/<step>/<id>` URI into typed
+`RecordBatch`es over gRPC.  Zero JSON serialisation in the
+consumer leg; the wire format matches the same Arrow IPC stream
+the worker stages in shm on the R-2.2 colocated fast path, so
+cross-node + same-node consumers share a single decoder.
+
+```rust
+use noetl_arrow_flight_client::{FlightResolver, FlightError};
+
+let resolver = FlightResolver::connect("grpc://noetl.noetl.svc.cluster.local:8083").await?;
+match resolver.resolve(ref_uri).await {
+    Ok(batches) => /* zero-copy Arrow RecordBatch ... */,
+    Err(FlightError::NonTabular { .. }) => /* fall back to HTTP /api/result/resolve */,
+    Err(FlightError::Server { .. }) => /* hard error */,
+    Err(FlightError::Transport { .. }) => /* network */,
+}
+```
+
+A `resolve_rows(ref_uri)` convenience flattens batches into
+`Vec<serde_json::Value>` for callers that want JSON-shaped row
+dicts; prefer `resolve` when columnar access is enough.
+
+**Boundary discipline**: the resolver is a thin RPC client.  All
+scrubbing + tier dispatch + auth happen server-side; the
+credential scrub the server applies (per the R-2.x scrubber)
+round-trips through this client unchanged.
+
+**Phase scope**:
+
+- ✅ Phase A — Python server `do_get` ([noetl/noetl#643][server-pr]).
+- ✅ Phase B — this crate (Rust client + tests, [noetl/cli#41][cli-pr]).
+- Worker call-site wiring deferred until a concrete cross-node
+  consumer surfaces (the worker currently RECEIVES inputs from
+  the broker rather than fetching them; the first real caller is
+  more likely to be the Rust noetl-server once it gains its own
+  result-store backend).
+- Phase C planned: multi-endpoint `FlightInfo` for sharded
+  result tiers, mTLS + token auth for non-cluster-internal
+  callers.
+
+[server-pr]: https://github.com/noetl/noetl/pull/643
+[cli-pr]: https://github.com/noetl/cli/pull/41
+[wiki]: https://github.com/noetl/noetl/wiki/arrow_flight_result_fetch
 
 ## `noetl-executor`
 
