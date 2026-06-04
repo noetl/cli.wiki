@@ -77,9 +77,20 @@ current one.
 
 | Channel | Detail |
 |---|---|
-| crates.io | `cargo install noetl` |
+| crates.io | `cargo install noetl` (also: [`noetl-executor`](https://crates.io/crates/noetl-executor), [`noetl-events`](https://crates.io/crates/noetl-events), [`noetl-arrow-cache`](https://crates.io/crates/noetl-arrow-cache), [`noetl-arrow-flight-client`](https://crates.io/crates/noetl-arrow-flight-client) — workspace members shared with noetl-worker and noetl-server) |
 | Container | `docker pull noetl/cli:<tag>` |
 | Linux package | See [apt wiki](https://github.com/noetl/apt/wiki) for the `apt` repo. |
+
+## Architecture
+
+- [`noetl-executor` workspace crate](executor-crate-architecture) —
+  shared execution utilities; the events module is a 1-line
+  re-export of `noetl-events` since 0.4.0.
+- [`noetl-events` workspace crate](noetl-events) — wire-format
+  event envelope every NoETL Rust binary emits.  Carved out of
+  `noetl-executor::events` in EE-4
+  ([noetl/ai-meta#49](https://github.com/noetl/ai-meta/issues/49))
+  so noetl-server can link the canonical shape directly.
 
 ## Cross-references
 

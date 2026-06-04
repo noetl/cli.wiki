@@ -21,6 +21,7 @@
 **Architecture**
 
 - [`noetl-executor` workspace crate](executor-crate-architecture)
+- [`noetl-events` workspace crate](noetl-events)
 
 **Cross-wiki**
 
