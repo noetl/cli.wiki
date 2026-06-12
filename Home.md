@@ -18,6 +18,8 @@ depth.
 ## What the CLI does
 
 - Run a playbook (`noetl run`, `noetl exec`).
+- Run a subscription listener standalone in local mode
+  ([`noetl subscribe`](subscribe)).
 - Inspect executions (`noetl status`, `noetl list`).
 - Manage the catalog (`noetl catalog list/register/explain`).
 - Manage credentials and the keychain.

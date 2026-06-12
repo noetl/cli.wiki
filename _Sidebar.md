@@ -2,6 +2,7 @@
 
 - [Home](Home)
 - [Connecting to a cluster](connecting-to-a-cluster)
+- [`subscribe` (local listener)](subscribe)
 - [Global flags](global-context-flag)
 - [Exit codes](exit-codes)
 
