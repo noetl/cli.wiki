@@ -18,6 +18,8 @@ depth.
 ## What the CLI does
 
 - Run a playbook (`noetl run`, `noetl exec`).
+- Infra plan / drift / orphans / adopt over `kind: provider` resources
+  ([`noetl provider`](provider)) — the Terraform-style CLI, local mode.
 - Run a subscription listener standalone in local mode
   ([`noetl subscribe`](subscribe)).
 - Inspect executions (`noetl status`, `noetl list`).
