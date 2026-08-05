@@ -35,7 +35,7 @@ emits, here written to a local `FileEventSink` (one JSON object per line).
 A received message either:
 
 - **runs the target playbook in-process** via the local `PlaybookRunner`
-  (the same engine `noetl exec --runtime local` uses) — this is the pure-local
+  (the same engine `noetl run --runtime local` uses) — this is the pure-local
   default; or
 - **POSTs `/api/execute`** to a control plane when `--dispatch server` (and
   `--server-url`) are set.
@@ -166,7 +166,7 @@ noetl subscribe examples/subscribe/orders_spool_subscription.yaml \
 
 ## Related
 
-- [`noetl exec`](Home) — the local-runtime playbook execution path the
+- [`noetl run`](Home) — the local-runtime playbook execution path the
   in-process dispatcher reuses.
 - [`noetl-events`](noetl-events) — the `ExecutorEvent` envelope + `EventSink`
   trait the `FileEventSink` implements.

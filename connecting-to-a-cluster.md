@@ -52,7 +52,7 @@ noetl auth login --browser-pkce
 
 ```bash
 noetl catalog list Playbook
-noetl exec catalog://itinerary-planner@latest --runtime distributed
+noetl run catalog://itinerary-planner@latest --runtime distributed
 ```
 
 ### After login — no need to export the token
@@ -121,7 +121,7 @@ local kind cluster's NodePort:
 
 ```bash
 noetl context add local --server-url=http://localhost:8082 --runtime=local --set-current
-noetl exec ./playbooks/foo.yaml
+noetl run ./playbooks/foo.yaml
 ```
 
 No login needed when the local server is configured without auth, or
@@ -148,7 +148,7 @@ purely for development. Don't deploy that into shared environments.
 ```bash
 noetl context current                                         # right context?
 noetl catalog list Playbook                                   # gateway / server reachable?
-noetl exec catalog://hello-world@latest --runtime distributed # full round trip?
+noetl run catalog://hello-world@latest --runtime distributed # full round trip?
 ```
 
 If `catalog list` fails:

@@ -25,7 +25,7 @@ settings from the current context unless the global
 | `kube_remote_port` | In-cluster service port (defaults to `8082`). |
 
 The `kube_*` fields are optional. They are only consulted by
-`noetl context port-forward`; commands like `noetl exec` and
+`noetl context port-forward`; commands like `noetl run` and
 `noetl catalog` ignore them.
 
 ## Which command writes which fields
