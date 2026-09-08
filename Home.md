@@ -109,3 +109,4 @@ current one.
 - [Ephemeral Blueprints](https://github.com/noetl/docs/blob/main/docs/architecture/ephemeral_blueprints.md)
   — the architecture principle the CLI honors (gateway = gatekeeper,
   workers = atomic compute blocks, playbooks = ephemeral blueprints).
+- [Releasing the executor member crate](Release-Member-Versions) — bump `executor/Cargo.toml` yourself; CI refuses otherwise (noetl/ai-meta#331)
