@@ -32,3 +32,4 @@
 - [ops](https://github.com/noetl/ops/wiki)
 - [apt](https://github.com/noetl/apt/wiki)
 - [Release: Member Versions](Release-Member-Versions)
+- [Continuous Integration](continuous-integration)

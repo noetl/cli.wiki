@@ -110,3 +110,4 @@ current one.
   — the architecture principle the CLI honors (gateway = gatekeeper,
   workers = atomic compute blocks, playbooks = ephemeral blueprints).
 - [Releasing the executor member crate](Release-Member-Versions) — bump `executor/Cargo.toml` yourself; CI refuses otherwise (noetl/ai-meta#331)
+- [Continuous Integration](continuous-integration) — the PR gate; why `member versions` running first makes every later step `skipped`, the two clippy `-A` entries and their reasons
