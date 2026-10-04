@@ -75,13 +75,65 @@ error exactly as the original did.
 
 ## The toolchain is pinned
 
-`rust-toolchain.toml` pins `channel = "1.91.1"`; the workflow installs
-`@stable` but the pin wins, so the lint set only moves when that file changes. Keep
-it — `noetl/tools`, `noetl/server` and `noetl/worker` have no pin and their gates can
-go red from a Rust release alone.
+`rust-toolchain.toml` pins `channel = "1.99.0"`; the workflow installs `@stable` but
+the pin wins, so the lint set only moves when that file changes. Every Rust repo in
+the fleet now carries the same pin, so a Rust release cannot turn a gate red on its
+own. Raised from 1.91.1 on 2026-10-04 ([noetl/cli#94](https://github.com/noetl/cli/pull/94),
+[noetl/ai-meta#398](https://github.com/noetl/ai-meta/issues/398)).
+
+The cost was measured before the pin moved rather than discovered after: exactly one
+lint, `clippy::needless_borrow` in `src/playbook_runner.rs` — a `&` on an
+already-borrowed `rhai` inside the truncation `format!`.
 
 Corollary: **a local clippy green is not evidence about CI** unless your toolchain
-matches the pin.
+matches the pin. Read the version from the lint's own
+`rust-clippy/rust-<x.y.z>` documentation URL in the CI output — the
+`dtolnay/rust-toolchain` banner reports what it *installed*, not what the pin then
+selected.
+
+## The release pipeline builds two architectures
+
+`build-deb` in `release.yml` is a matrix, not a single job:
+
+| runner | `Architecture:` |
+| :-- | :-- |
+| `ubuntu-latest` | `amd64` |
+| `ubuntu-24.04-arm` | `arm64` |
+
+Native runners, not a cross-compile. The apt job downloads both with
+`pattern: deb-*` and `merge-multiple: true`, discovers the architectures present
+from the filenames, and indexes each separately:
+
+```bash
+ARCHES="$(find pool/main -maxdepth 1 -name '*.deb' \
+  | sed -nE 's/.*_([a-z0-9]+)\.deb$/\1/p' | sort -u | tr '\n' ' ')"
+
+for ARCH in ${ARCHES}; do
+  dpkg-scanpackages --multiversion --arch "${ARCH}" pool/main /dev/null \
+    > "dists/${DIST}/main/binary-${ARCH}/Packages"
+done
+```
+
+Three details here are load-bearing and easy to undo
+([noetl/ai-meta#390](https://github.com/noetl/ai-meta/issues/390)):
+
+- **`--multiversion`** — without it only the newest version of each package is
+  indexed, so `apt-get install noetl=<older>` cannot resolve. 22 of 23 published
+  `.deb`s were unreachable this way.
+- **`--arch "${ARCH}"`** — without it `dpkg-scanpackages` writes *every* `.deb`
+  into whichever index it is told to produce, ignoring `Architecture:`. Harmless
+  while only amd64 shipped; it would serve arm64 binaries to amd64 clients the
+  moment arm64 exists.
+- **`Release` is written to `$RUNNER_TEMP` and `mv`d in.** `apt-ftparchive release
+  D > D/Release` scans the directory it writes into, so a direct redirect makes
+  `Release` list itself.
+
+`sed -nE … p`, not `sed -E s///`: the substitution form passes non-matching
+filenames through unchanged, turning a stray file in `pool/` into an
+"architecture" named after its path.
+
+`noetl/apt`'s PR gate fails on all of the above — see
+[repository integrity](https://github.com/noetl/apt/wiki/repository-integrity).
 
 ## Related
 
