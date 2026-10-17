@@ -210,12 +210,13 @@ to playbook authors.
 | Module | Purpose | Used by |
 | :---- | :---- | :---- |
 | `playbook` | Pydantic-like YAML types: `Playbook`, `Step`, `Tool`, `NextFormat`, `RuntimeCapabilities`, etc.  All field accessors `pub`. | CLI + worker |
-| `template` | `render_template`, `render_template_with_result`, `get_json_path`, `json_to_rhai`, `rhai_to_json_string`.  Takes `&HashMap<String, String>` views of the per-execution variables + step results so each binary owns its own context shape. | CLI + worker |
+| `template` | `render_template`, `render_template_with_result`, `get_json_path`, `json_to_rhai`, `rhai_to_json_string`.  Substitution is single-pass from 0.13.1 ([#98](https://github.com/noetl/cli/pull/98)): a substituted value is never re-scanned for `{{ }}`.  Takes `&HashMap<String, String>` views of the per-execution variables + step results so each binary owns its own context shape. | CLI + worker |
 | `condition` | `evaluate_condition` (simple `{{ a == b }}` / `'in'` / truthy) and `evaluate_rhai_condition` (full Rhai expression eval).  Same context-view contract as `template`. | CLI + worker |
 | `capabilities` | `validate_capabilities` + `ValidationReport` / `ValidationError`.  Pure function: returns the report rather than `bail!`ing so the CLI can format errors with `playbook_path` and the worker with `execution_id`. | CLI + worker |
 | `runtime` | `ExecutionContext` (executor-side variant with async `step_results` + `Arc<dyn CredentialResolver>`); `CredentialResolver` trait. | worker (CLI uses its own ExecutionContext in `playbook_runner.rs`) |
 | `events` | `ExecutorEvent` (mirrors the Python `noetl.runtime.events.report_event` envelope), `EventSink` trait, `NoopSink`, `EventEmitter`. | CLI + worker |
 | `tools_bridge` | Scaffold for replacing the CLI's inline tool implementations with calls into the `noetl-tools` registry.  Filled in incrementally per Strategy B (one tool kind per sub-PR). | CLI (worker already uses `noetl-tools` directly) |
+| `local_credentials` | Local credential store for `--runtime local` (0.12.0): `resolve(alias)` from `NOETL_CREDENTIAL_<ALIAS>` or a mode-600 file, `store`, `list`, alias validation, and `google_access_token` (refresh-token exchange with an in-process cache).  See [Credentials](credentials). | CLI |
 | `worker::source` | `Command` envelope + `CommandSource` trait.  **Worker-only**: the CLI's tree walker doesn't consume this. | worker (R-1.3) |
 
 ## What does NOT live in `noetl-executor`
