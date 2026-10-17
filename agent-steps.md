@@ -23,7 +23,7 @@
 
 ## Model output is data
 
-Values the model passes to a tool become the sub-playbook's `workload.<key>` **verbatim, never rendered**. They also go through `defang_template_markers` (`{{` → `{ {`). That was needed because `template::render_template` used to re-expand substituted values, so `{{ workload.secret }}` inside an email quoted by the model would be expanded by the tool playbook's own templates. The single-pass renderer fix is [#98](https://github.com/noetl/cli/pull/98). The defang stays as defence in depth until a cleanup removes it.
+Values the model passes to a tool become the sub-playbook's `workload.<key>` **verbatim, never rendered**. They also go through `defang_template_markers` (`{{` → `{ {`). That was needed because `template::render_template` re-expanded substituted values up to 5.3.0, so `{{ workload.secret }}` inside an email quoted by the model would have been expanded by the tool playbook's own templates. **5.3.1** renders in a single pass ([#98](https://github.com/noetl/cli/pull/98)); the defang stays as defence in depth.
 
 ## Fields added in 5.3.0
 
@@ -36,6 +36,7 @@ Values the model passes to a tool become the sub-playbook's `workload.<key>` **v
 | 5.1.0 | 0.11.0 | 4.1 | `Tool::Agent`, local capability, runner loop |
 | 5.2.0 | 0.12.0 | 4.1 | credentials via the [store](credentials) (env or `600` file) |
 | 5.3.0 | 0.13.0 | 4.2 | `thinking` / `effort` / `prompt_cache` |
+| 5.3.1 | 0.13.1 | 4.2 | single-pass `render_template` ([#98](https://github.com/noetl/cli/pull/98)) |
 
 ## Tests
 
