@@ -23,7 +23,7 @@
 
 ## Model output is data
 
-Values the model passes to a tool become the sub-playbook's `workload.<key>` **verbatim, never rendered**. They also go through `defang_template_markers` (`{{` → `{ {`). That was needed because `template::render_template` re-expanded substituted values up to 5.3.0, so `{{ workload.secret }}` inside an email quoted by the model would have been expanded by the tool playbook's own templates. **5.3.1** renders in a single pass ([#98](https://github.com/noetl/cli/pull/98)); the defang stays as defence in depth.
+Values the model passes to a tool become the sub-playbook's `workload.<key>` **verbatim, never rendered**. They also go through `defang_template_markers` (`{{` → `{ {`). That was needed because `template::render_template` re-expanded substituted values up to 5.3.0, so `{{ workload.secret }}` inside an email quoted by the model would have been expanded by the tool playbook's own templates. **5.3.1** makes `render_template` single-pass ([#98](https://github.com/noetl/cli/pull/98)). ⚠ `shell` / `http` steps are still rendered a second time by noetl-tools (minijinja) after the CLI renders them, so `{{ … }}` in data is evaluated again ([noetl/ai-meta#477](https://github.com/noetl/ai-meta/issues/477)); the defang therefore stays load-bearing for agent tool input.
 
 ## Fields added in 5.3.0
 
