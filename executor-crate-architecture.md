@@ -210,7 +210,7 @@ to playbook authors.
 | Module | Purpose | Used by |
 | :---- | :---- | :---- |
 | `playbook` | Pydantic-like YAML types: `Playbook`, `Step`, `Tool`, `NextFormat`, `RuntimeCapabilities`, etc.  All field accessors `pub`. | CLI + worker |
-| `template` | `render_template`, `render_template_with_result`, `get_json_path`, `json_to_rhai`, `rhai_to_json_string`.  Substitution is single-pass from 0.13.1 ([#98](https://github.com/noetl/cli/pull/98)): a substituted value is never re-scanned for `{{ }}`.  Takes `&HashMap<String, String>` views of the per-execution variables + step results so each binary owns its own context shape. | CLI + worker |
+| `template` | `render_template`, `render_template_with_result`, `get_json_path`, `json_to_rhai`, `rhai_to_json_string`.  Up to 0.13.0 a substituted value could be re-scanned for `{{ }}`; [#98](https://github.com/noetl/cli/pull/98) (0.13.1, pending) makes substitution single-pass.  Takes `&HashMap<String, String>` views of the per-execution variables + step results so each binary owns its own context shape. | CLI + worker |
 | `condition` | `evaluate_condition` (simple `{{ a == b }}` / `'in'` / truthy) and `evaluate_rhai_condition` (full Rhai expression eval).  Same context-view contract as `template`. | CLI + worker |
 | `capabilities` | `validate_capabilities` + `ValidationReport` / `ValidationError`.  Pure function: returns the report rather than `bail!`ing so the CLI can format errors with `playbook_path` and the worker with `execution_id`. | CLI + worker |
 | `runtime` | `ExecutionContext` (executor-side variant with async `step_results` + `Arc<dyn CredentialResolver>`); `CredentialResolver` trait. | worker (CLI uses its own ExecutionContext in `playbook_runner.rs`) |
