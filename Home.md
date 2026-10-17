@@ -22,9 +22,14 @@ depth.
   ([`noetl provider`](provider)) — the Terraform-style CLI, local mode.
 - Run a subscription listener standalone in local mode
   ([`noetl subscribe`](subscribe)).
+- Run AI agent steps locally: `kind: agent` with `framework: claude` (API key)
+  or `claude-code` (Claude subscription), tools as playbooks
+  ([`kind: agent`](agent-steps)).
 - Inspect executions (`noetl status`, `noetl list`).
 - Manage the catalog (`noetl catalog list/register/explain`).
-- Manage credentials and the keychain.
+- Manage credentials and the keychain; locally, store aliases with
+  [`noetl credential set|google|list|path`](credentials) for `agent` and
+  `http` steps (`bearer` / `api_key` / `google_oauth`).
 - Run database and cluster lifecycle operations
   (`noetl k8s deploy`, `noetl db init`).
 - Bridge to MCP for catalog-driven agent dispatch.

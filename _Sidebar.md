@@ -4,6 +4,8 @@
 - [Connecting to a cluster](connecting-to-a-cluster)
 - [`provider` (plan / drift / orphans / adopt)](provider)
 - [`subscribe` (local listener)](subscribe)
+- [`kind: agent` (local runtime)](agent-steps)
+- [Credentials (`noetl credential`)](credentials)
 - [Global flags](global-context-flag)
 - [Exit codes](exit-codes)
 
