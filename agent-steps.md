@@ -23,7 +23,7 @@
 
 ## Model output is data
 
-Values the model passes to a tool become the sub-playbook's `workload.<key>` **verbatim, never rendered**. They also go through `defang_template_markers` (`{{` → `{ {`). That was needed because `template::render_template` re-expanded substituted values up to 5.3.0, so `{{ workload.secret }}` inside an email quoted by the model would have been expanded by the tool playbook's own templates. **5.3.1** makes `render_template` single-pass ([#98](https://github.com/noetl/cli/pull/98)). ⚠ `shell` / `http` steps are still rendered a second time by noetl-tools (minijinja) after the CLI renders them, so `{{ … }}` in data is evaluated again ([noetl/ai-meta#477](https://github.com/noetl/ai-meta/issues/477)); the defang therefore stays load-bearing for agent tool input.
+Values the model passes to a tool become the sub-playbook's `workload.<key>` **verbatim, never rendered**. They also go through `defang_template_markers` (`{{` → `{ {`). That was needed because `template::render_template` re-expanded substituted values up to 5.3.0, so `{{ workload.secret }}` inside an email quoted by the model would have been expanded by the tool playbook's own templates. **5.3.1** makes `render_template` single-pass ([#98](https://github.com/noetl/cli/pull/98)). **5.3.2** ([#100](https://github.com/noetl/cli/pull/100), [noetl/ai-meta#477](https://github.com/noetl/ai-meta/issues/477)) stops noetl-tools from rendering the CLI-rendered `shell` / `http` config a second time: the bridge escapes it before dispatch. Data containing `{{ … }}` now reaches the tool unchanged. The defang stays as defence in depth.
 
 ## Fields added in 5.3.0
 
@@ -37,6 +37,7 @@ Values the model passes to a tool become the sub-playbook's `workload.<key>` **v
 | 5.2.0 | 0.12.0 | 4.1 | credentials via the [store](credentials) (env or `600` file) |
 | 5.3.0 | 0.13.0 | 4.2 | `thinking` / `effort` / `prompt_cache` |
 | 5.3.1 | 0.13.1 | 4.2 | single-pass `render_template` ([#98](https://github.com/noetl/cli/pull/98)) |
+| 5.3.2 | 0.13.2 | 4.2 | bridged `shell` / `http` config rendered once, not again by noetl-tools ([#100](https://github.com/noetl/cli/pull/100)) |
 
 ## Tests
 
