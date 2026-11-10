@@ -32,7 +32,7 @@ depth.
   `http` steps (`bearer` / `api_key` / `google_oauth`).
 - Run database and cluster lifecycle operations
   (`noetl k8s deploy`, `noetl db init`).
-- Bridge to MCP for catalog-driven agent dispatch.
+- MCP and agents on the local runtime and daemon: `kind: mcp`, external agents, and `noetl serve` / `subscribe --serve` to expose playbooks as an MCP server and as agents ([MCP + agents](mcp-and-serve)).
 
 ## Connecting to a NoETL cluster
 

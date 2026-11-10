@@ -5,6 +5,7 @@
 - [`provider` (plan / drift / orphans / adopt)](provider)
 - [`subscribe` (local listener)](subscribe)
 - [`kind: agent` (local runtime)](agent-steps)
+- [MCP + agents: `kind: mcp`, `noetl serve`](mcp-and-serve)
 - [Credentials (`noetl credential`)](credentials)
 - [Global flags](global-context-flag)
 - [Exit codes](exit-codes)
