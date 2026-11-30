@@ -10,6 +10,18 @@ This wiki is the developer / operator reference for the CLI. The
 remains the quick-start; the pages here document each surface in
 depth.
 
+## Current release
+
+Latest GitHub release: **[v6.4.5](https://github.com/noetl/cli/releases/tag/v6.4.5)**
+(published 2026-11-30, 10:15 AM PT). `noetl-executor` is 0.15.3.
+
+- **[v6.4.4](https://github.com/noetl/cli/releases/tag/v6.4.4)** ([#119](https://github.com/noetl/cli/pull/119),
+  fixes [#112](https://github.com/noetl/cli/issues/112)): in `--runtime local`, a
+  compound `when:` with `and` / `or` no longer fires when the condition is false.
+- **v6.4.5** ([#120](https://github.com/noetl/cli/pull/120)): `when:` understands
+  unary `not` and `not in`, and splits `and` / `or` only outside quotes and
+  brackets. See [When conditions](when-conditions).
+
 > **Note on binary names.** The release builds two interchangeable
 > binaries from the same source tree: `noetl` and `ntl`. Examples
 > in this wiki use `noetl`; substitute `ntl` if you installed that
@@ -17,7 +29,7 @@ depth.
 
 ## What the CLI does
 
-- Run a playbook (`noetl run`, `noetl exec`).
+- Run a playbook (`noetl run`). `exec` is a hidden deprecated alias of `run`.
 - Infra plan / drift / orphans / adopt over `kind: provider` resources
   ([`noetl provider`](provider)) — the Terraform-style CLI, local mode.
 - Run a subscription listener standalone in local mode

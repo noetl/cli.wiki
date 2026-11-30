@@ -25,6 +25,7 @@
 
 **Architecture**
 
+- [When conditions (`when:`)](when-conditions)
 - [`noetl-executor` workspace crate](executor-crate-architecture)
 - [`noetl-events` workspace crate](noetl-events)
 
